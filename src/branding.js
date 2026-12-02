@@ -104,12 +104,46 @@ export function absoluteLogoUrl(logoUrl, baseUrl) {
  * @param {number}                 advertiserId
  * @returns {Promise<{siteName, logoUrl, primaryColor, fromEmail, fromName, baseUrl, bubble, sandbox}>}
  */
+/**
+ * A sender name safe for an email's From line: one line, no angle brackets or quotes (which
+ * would break or spoof the address part), at most 100 characters. Null when nothing is left.
+ * property-pub cleans it the same way when the advertiser dialog saves it.
+ *
+ * @param {unknown} name
+ * @returns {string|null}
+ */
+export function cleanSenderName(name) {
+    const clean = String(name ?? "").replace(/[\r\n<>"]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100).trim()
+    return clean || null
+}
+
+/**
+ * Whether a_magAdvertisers has email_sender_name yet (property-pub migration advertisers/033).
+ * Checked once (rechecked every 10 minutes while missing), so code deployed ahead of the
+ * migration keeps sending branded emails with the company name instead of losing the branding.
+ */
+let senderColumn = { known: false, present: false, checkedAt: 0 }
+async function hasSenderNameColumn(pool) {
+    if (senderColumn.known && (senderColumn.present || Date.now() - senderColumn.checkedAt < 600000)) {
+        return senderColumn.present
+    }
+    try {
+        const { recordset } = await pool.request()
+            .query("SELECT COL_LENGTH('a_magAdvertisers', 'email_sender_name') AS len")
+        senderColumn = { known: true, present: recordset?.[0]?.len != null, checkedAt: Date.now() }
+    } catch {
+        senderColumn = { known: true, present: false, checkedAt: Date.now() }
+    }
+    return senderColumn.present
+}
+
 export async function getBranding(poolOrPromise, advertiserId) {
     const id = Number(advertiserId)
     if (!id || !Number.isFinite(id)) return DEFAULT_BRANDING
 
     try {
         const pool = await poolOrPromise
+        const withSenderName = await hasSenderNameColumn(pool)
         // Don't pass an explicit mssql type — workspace deduplication can leave
         // the package resolving its own copy of mssql while the pool was built
         // with the consumer's copy, producing "parameter.type.validate is not a
@@ -125,7 +159,8 @@ export async function getBranding(poolOrPromise, advertiserId) {
                     a.logo_url        AS logoUrl,
                     a.color_theme     AS colorTheme,
                     ct.base_hex       AS colorThemeHex,
-                    a.sandbox         AS sandbox
+                    a.sandbox         AS sandbox${withSenderName ? `,
+                    a.email_sender_name AS senderName` : ""}
                 FROM a_magAdvertisers a
                 LEFT JOIN a_magAdvertiserColorThemes ct ON ct.slug = a.color_theme
                 WHERE a.id = @advertiserId
@@ -165,7 +200,9 @@ export async function getBranding(poolOrPromise, advertiserId) {
             logoPath:     row.logoUrl || null,
             primaryColor: DEFAULT_BRANDING.primaryColor,
             fromEmail:    DEFAULT_BRANDING.fromEmail,
-            fromName:     row.siteName     || DEFAULT_BRANDING.fromName,
+            // The advertiser dialog's "Email sender name" (advertisers/033), else the company name:
+            // the name before the address on every email in this site's branding.
+            fromName:     cleanSenderName(row.senderName) || row.siteName || DEFAULT_BRANDING.fromName,
             baseUrl,
             advertiserBranded,
             bubble:       resolveBubblePalette(row.colorTheme, row.colorThemeHex),
