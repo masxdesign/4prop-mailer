@@ -33,7 +33,7 @@ function buildVerifyUrl(branding, plainToken, advertiserId) {
  *
  * @param {object} opts
  * @param {object} opts.abasePool
- * @param {{ id: number|string, email: string, firstname?: string }} opts.user
+ * @param {{ id: number|string, email: string, firstname?: string, displayName?: string }} opts.user
  * @param {string} opts.plainToken
  * @param {number} opts.advertiserId
  * @param {number} [opts.expiresInH=24]
@@ -59,7 +59,8 @@ export async function sendVerificationEmail({
         templateFn: verifyEmail,
         data: {
             verifyUrl,
-            firstname: user.firstname || null,
+            // Their display name (Account > Personal details) replaces the name when set.
+            firstname: user.displayName || user.firstname || null,
             expiresInH,
         },
     })
