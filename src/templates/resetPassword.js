@@ -22,7 +22,7 @@ export function resetPassword({ branding, data }) {
 <p style="margin:0 0 12px;font-size:14px;color:#374151;">${greeting}</p>
 
 <p style="margin:0 0 16px;font-size:14px;color:#374151;line-height:1.5;">
-  Someone — hopefully you — asked to reset the password on this account.
+  Someone, hopefully you, asked to reset the password on this account.
   Click the button below to choose a new one.
 </p>
 
@@ -42,7 +42,7 @@ export function resetPassword({ branding, data }) {
 
 <p style="margin:16px 0 0;font-size:13px;color:#6b7280;line-height:1.5;">
   This link expires in ${Number(expiresInH)} ${Number(expiresInH) === 1 ? 'hour' : 'hours'}.
-  If you didn't request this, you can safely ignore this email — your
+  If you didn't request this, you can safely ignore this email. Your
   password won't change unless you click the link and choose a new one.
 </p>
 `
