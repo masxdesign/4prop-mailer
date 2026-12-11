@@ -37,6 +37,7 @@ function buildVerifyUrl(branding, plainToken, advertiserId) {
  * @param {string} opts.plainToken
  * @param {number} opts.advertiserId
  * @param {number} [opts.expiresInH=24]
+ * @param {object} [opts.branding]  Already resolved by the app (an external site's links); else looked up
  * @param {object} [opts.delivery]  Sandbox delivery policy — see sandboxDelivery.js
  */
 export async function sendVerificationEmail({
@@ -46,12 +47,13 @@ export async function sendVerificationEmail({
     advertiserId,
     expiresInH = 24,
     delivery = {},
+    branding: givenBranding = null,
 }) {
     if (!user?.email) throw new Error("sendVerificationEmail: user.email is required")
     if (!plainToken)  throw new Error("sendVerificationEmail: plainToken is required")
     if (advertiserId == null) throw new Error("sendVerificationEmail: advertiserId is required")
 
-    const branding = await getBranding(abasePool, advertiserId)
+    const branding = givenBranding ?? await getBranding(abasePool, advertiserId)
     const verifyUrl = buildVerifyUrl(branding, plainToken, advertiserId)
 
     const { subject, html, text, from } = await renderEmail({

@@ -30,6 +30,7 @@ function buildResetUrl(branding, plainToken, advertiserId, returnTo) {
  * @param {string} opts.plainToken
  * @param {number} opts.advertiserId
  * @param {number} [opts.expiresInH=1]
+ * @param {object} [opts.branding]  Already resolved by the app (an external site's links); else looked up
  * @param {object} [opts.delivery]  Sandbox delivery policy — see sandboxDelivery.js
  */
 export async function sendPasswordResetEmail({
@@ -40,12 +41,13 @@ export async function sendPasswordResetEmail({
     returnTo = null,
     expiresInH = 1,
     delivery = {},
+    branding: givenBranding = null,
 }) {
     if (!user?.email) throw new Error("sendPasswordResetEmail: user.email is required")
     if (!plainToken)  throw new Error("sendPasswordResetEmail: plainToken is required")
     if (advertiserId == null) throw new Error("sendPasswordResetEmail: advertiserId is required")
 
-    const branding = await getBranding(abasePool, advertiserId)
+    const branding = givenBranding ?? await getBranding(abasePool, advertiserId)
     const resetUrl = buildResetUrl(branding, plainToken, advertiserId, returnTo)
 
     const { subject, html, text, from } = await renderEmail({
