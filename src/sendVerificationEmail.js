@@ -2,6 +2,7 @@ import { getBranding } from "./branding.js"
 import { renderEmail } from "./renderEmail.js"
 import { sendEmail } from "./mailer.js"
 import { verifyEmail } from "./templates/verifyEmail.js"
+import { verifyEmailCode } from "./templates/verifyEmailCode.js"
 import { formatEmailLogRecipient, resolveSandboxMode } from "./sandboxDelivery.js"
 
 /**
@@ -73,5 +74,35 @@ export async function sendVerificationEmail({
 
     const result = await sendEmail({ to: user.email, from, subject, html, text, sandbox, delivery })
     console.log(`[verifyEmail] SES accepted MessageId=${result?.MessageId}`)
+    return result
+}
+
+/**
+ * The same, with a 6-digit code to type instead of a link: people who sign in through a
+ * client's own website (property-pub features/externalSite/emailCodes.js). The code is
+ * never logged.
+ *
+ * @param {object} opts
+ * @param {object} opts.branding  Already resolved by the app
+ * @param {{ email: string, displayName?: string }} opts.user
+ * @param {string} opts.code
+ * @param {number} opts.expiresInMinutes
+ * @param {object} [opts.delivery]  Sandbox delivery policy, see sandboxDelivery.js
+ */
+export async function sendVerificationCodeEmail({ branding, user, code, expiresInMinutes, delivery = {} }) {
+    if (!user?.email) throw new Error("sendVerificationCodeEmail: user.email is required")
+    if (!code) throw new Error("sendVerificationCodeEmail: code is required")
+
+    const { subject, html, text, from } = await renderEmail({
+        branding,
+        templateFn: verifyEmailCode,
+        data: { code, firstname: user.displayName || null, expiresInMinutes },
+    })
+    const sandbox = resolveSandboxMode(branding)
+    const logTo = formatEmailLogRecipient({ intendedTo: user.email, sandbox, delivery })
+    console.log(`[verifyEmailCode] Sending to=${logTo} subject="${subject}"`)
+
+    const result = await sendEmail({ to: user.email, from, subject, html, text, sandbox, delivery })
+    console.log(`[verifyEmailCode] SES accepted MessageId=${result?.MessageId}`)
     return result
 }
